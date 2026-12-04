@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Configuração de domínio, CNAME, IP, pasta de diretório e porta do servidor para o usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário autenticado dono desta configuração.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "description": "Domínio registrado no Registro.br (ex: meudominio.com.br).",
+          "minLength": 3,
+          "maxLength": 253
+        },
+        "cname_target": {
+          "type": "string",
+          "description": "Destino CNAME para subdomínios.",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "server_ip": {
+          "type": "string",
+          "description": "IPv4 público ou host da hospedagem.",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "hosting_type": {
+          "type": "string",
+          "enum": ["vps_ip", "paas_cname"],
+          "description": "Tipo de hospedagem escolhida."
+        },
+        "app_directory": {
+          "type": "string",
+          "description": "Diretório onde os arquivos ficam no servidor.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "port": {
+          "type": "integer",
+          "description": "Porta interna da aplicação Node/Express."
+        },
+        "ssl_enabled": {
+          "type": "boolean",
+          "description": "Indica se HTTPS/SSL está ativo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "domain",
+        "cname_target",
+        "server_ip",
+        "hosting_type",
+        "app_directory",
+        "port",
+        "ssl_enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DnsRecord": {
+      "title": "DnsRecord",
+      "description": "Entrada DNS configurada para a zona do Registro.br.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "record_type": {
+          "type": "string",
+          "enum": ["A", "CNAME", "TXT", "MX", "AAAA"]
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "ttl": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "record_type",
+        "host",
+        "value",
+        "ttl",
+        "notes",
+        "is_active",
+        "createdAt"
+      ]
+    },
+    "DatabaseItem": {
+      "title": "DatabaseItem",
+      "description": "Registro de teste salvo pelo usuário no banco de dados.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Ativo", "Pendente", "Arquivado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "details",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeployStep": {
+      "title": "DeployStep",
+      "description": "Estado de conclusão de uma etapa do checklist de publicação.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "step_key": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 50,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "step_key",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Configuração do domínio e diretório do usuário."
+    },
+    "/users/{userId}/dnsRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/DnsRecord" },
+      "description": "Registros DNS da zona do usuário."
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/DatabaseItem" },
+      "description": "Registros gravados no banco pelo usuário."
+    },
+    "/users/{userId}/steps/{stepKey}": {
+      "schema": { "$ref": "#/entities/DeployStep" },
+      "description": "Progresso das etapas de publicação do usuário."
+    }
+  }
+}

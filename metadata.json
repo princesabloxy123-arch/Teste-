@@ -1,0 +1,6 @@
+{
+  "name": "HostBR — Servidor Web, Banco de Dados e DNS Registro.br",
+  "description": "Servidor web Express com banco de dados SQLite pronto para hospedagem, painel de configuração DNS e CNAME para Registro.br, mapa de diretórios e guia passo a passo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

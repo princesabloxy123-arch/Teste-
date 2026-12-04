@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'ownerId', 'domain', 'cname_target', 'server_ip',
+        'hosting_type', 'app_directory', 'port', 'ssl_enabled',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'domain', 'cname_target', 'server_ip',
+        'hosting_type', 'app_directory', 'port', 'ssl_enabled',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId.size() <= 128
+      && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 253
+      && data.cname_target is string && data.cname_target.size() >= 1 && data.cname_target.size() <= 253
+      && data.server_ip is string && data.server_ip.size() >= 1 && data.server_ip.size() <= 253
+      && data.hosting_type in ['vps_ip', 'paas_cname']
+      && data.app_directory is string && data.app_directory.size() >= 1 && data.app_directory.size() <= 180
+      && data.port is int && data.port >= 80 && data.port <= 65535
+      && data.ssl_enabled is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDnsRecord(data) {
+      return data.keys().hasAll([
+        'ownerId', 'record_type', 'host', 'value', 'ttl', 'notes', 'is_active', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'record_type', 'host', 'value', 'ttl', 'notes', 'is_active', 'createdAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId.size() <= 128
+      && data.record_type in ['A', 'CNAME', 'TXT', 'MX', 'AAAA']
+      && data.host is string && data.host.size() >= 1 && data.host.size() <= 100
+      && data.value is string && data.value.size() >= 1 && data.value.size() <= 255
+      && data.ttl is int && data.ttl >= 60 && data.ttl <= 86400
+      && data.notes is string && data.notes.size() <= 240
+      && data.is_active is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidDatabaseItem(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'category', 'details', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'category', 'details', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId.size() <= 128
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+      && data.details is string && data.details.size() >= 1 && data.details.size() <= 400
+      && data.status in ['Ativo', 'Pendente', 'Arquivado']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDeployStep(data) {
+      return data.keys().hasAll(['ownerId', 'step_key', 'completed', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'step_key', 'completed', 'createdAt', 'updatedAt'])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId.size() <= 128
+      && data.step_key is string && data.step_key.size() >= 3 && data.step_key.size() <= 50
+      && data.step_key.matches('^[a-z0-9_]+$')
+      && data.completed is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/config/{configId} {
+      allow get: if isValidId(userId) && isValidId(configId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(configId) && isOwner(userId)
+        && isValidSiteConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(configId) && isOwner(userId)
+        && isValidSiteConfig(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'domain', 'cname_target', 'server_ip', 'hosting_type',
+          'app_directory', 'port', 'ssl_enabled', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(configId) && isOwner(userId);
+    }
+
+    match /users/{userId}/dnsRecords/{recordId} {
+      allow get: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(recordId) && isOwner(userId)
+        && isValidDnsRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+    }
+
+    match /users/{userId}/items/{itemId} {
+      allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+        && isValidDatabaseItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+        && isValidDatabaseItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'details', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+    }
+
+    match /users/{userId}/steps/{stepKey} {
+      allow get: if isValidId(userId) && isValidId(stepKey) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(stepKey) && isOwner(userId)
+        && isValidDeployStep(incoming())
+        && incoming().step_key == stepKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(stepKey) && isOwner(userId)
+        && isValidDeployStep(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().step_key == existing().step_key
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(stepKey) && isOwner(userId);
+    }
+  }
+}
